@@ -1,0 +1,104 @@
+# 1. Перевірка стану сервісу та БД (200 OK)
+curl -X 'GET' \
+  'http://localhost:8080/health' \
+  -H 'accept: */*'
+
+# 2. Створення короткого посилання з автогенерацією коду (201 Created)
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "originalUrl": "https://lnu.edu.ua/"
+}'
+
+# 3. Створення короткого посилання з власним alias (201 Created)
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "originalUrl": "https://http.cat/200",
+  "alias": "cat200"
+}'
+
+# 4. Спроба створення посилання з уже зайнятим alias (409 Conflict)
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "originalUrl": "https://http.cat/200",
+  "alias": "cat200"
+}'
+
+# 5. Спроба створення посилання з невалідною URL-адресою (400 Bad Request)
+curl -X 'POST' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "originalUrl": "not-a-url"
+}'
+
+# 6. Отримання переліку всіх посилань (200 OK)
+curl -X 'GET' \
+  'http://localhost:8080/api/links' \
+  -H 'accept: */*'
+
+# 7. Отримання інформації про існуюче посилання (200 OK)
+curl -X 'GET' \
+  'http://localhost:8080/api/links/cat200' \
+  -H 'accept: */*'
+
+# 8. Отримання інформації про неіснуюче посилання (404 Not Found)
+curl -X 'GET' \
+  'http://localhost:8080/api/links/none999' \
+  -H 'accept: */*'
+
+# 9. Перехід за коротким посиланням та збільшення лічильника (302 Found)
+curl -X 'GET' \
+  'http://localhost:8080/cat200' \
+  -H 'accept: */*'
+
+# 10. Перехід за неіснуючим коротким кодом (404 Not Found)
+curl -X 'GET' \
+  'http://localhost:8080/none999' \
+  -H 'accept: */*'
+
+# 11. Оновлення цільової URL-адреси посилання (200 OK)
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/cat200' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "originalUrl": "https://electronics.lnu.edu.ua/"
+}'
+
+# 12. Спроба оновлення на невалідну URL-адресу (400 Bad Request)
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/cat200' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "originalUrl": "not-a-url"
+}'
+
+# 13. Спроба оновлення неіснуючого посилання (404 Not Found)
+curl -X 'PATCH' \
+  'http://localhost:8080/api/links/none999' \
+  -H 'accept: */*' \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "originalUrl": "https://lnu.edu.ua/"
+}'
+
+# 14. Видалення існуючого посилання (204 No Content)
+curl -X 'DELETE' \
+  'http://localhost:8080/api/links/cat200' \
+  -H 'accept: */*'
+
+# 15. Повторне видалення вже відсутнього посилання (404 Not Found)
+curl -X 'DELETE' \
+  'http://localhost:8080/api/links/cat200' \
+  -H 'accept: */*'

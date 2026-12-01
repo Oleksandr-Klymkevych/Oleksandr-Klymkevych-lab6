@@ -1,0 +1,306 @@
+openapi: 3.0.3
+info:
+  title: URL Shortener API
+  version: 1.0.0
+  description: >-
+    REST API сервісу скорочення посилань, спроєктоваване за підходом design-first
+    для лабораторної роботи № 6.
+  contact:
+    name: Олександр Климкевич (ФЕІ-25)
+  license:
+    name: ISC
+    url: https://opensource.org/licenses/ISC
+
+servers:
+  - url: http://localhost:8080
+    description: Локальний сервер розробки у Docker
+
+security: []
+
+tags:
+  - name: System
+    description: Службові операції стану сервісу
+  - name: Links
+    description: Управління скороченими посиланнями
+  - name: Redirect
+    description: Перенаправлення за коротким кодом
+
+paths:
+  /health:
+    get:
+      tags:
+        - System
+      summary: Перевірка стану сервера та підключення до PostgreSQL
+      operationId: getHealth
+      responses:
+        '200':
+          description: Сервер і база даних працюють штатно
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - database
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  database:
+                    type: string
+                    example: connected
+        '503':
+          description: Відсутнє з'єднання з базою даних
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - database
+                properties:
+                  status:
+                    type: string
+                    example: error
+                  database:
+                    type: string
+                    example: disconnected
+
+  /api/links:
+    post:
+      tags:
+        - Links
+      summary: Створити нове коротке посилання
+      operationId: createLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLinkRequest'
+      responses:
+        '201':
+          description: Коротке посилання успішно створено
+          headers:
+            Location:
+              description: URI створеного ресурсу в API
+              schema:
+                type: string
+                example: /api/links/aB3xK9
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          description: Некоректна цільова URL-адреса або неприпустимий формат alias
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Запропонований alias уже використовується
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      tags:
+        - Links
+      summary: Отримати перелік усіх скорочених посилань
+      operationId: listLinks
+      responses:
+        '200':
+          description: Список усіх посилань у базі даних
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Link'
+
+  /api/links/{code}:
+    parameters:
+      - $ref: '#/components/parameters/ShortCodeParam'
+    get:
+      tags:
+        - Links
+      summary: Отримати детальну інформацію про коротке посилання
+      operationId: getLinkByCode
+      responses:
+        '200':
+          description: Інформація про знайдене посилання
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '404':
+          description: Посилання із вказаним кодом не знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    patch:
+      tags:
+        - Links
+      summary: Змінити оригінальну URL-адресу для існуючого короткого посилання
+      operationId: updateLink
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateLinkRequest'
+      responses:
+        '200':
+          description: Цільову адресу успішно оновлено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Link'
+        '400':
+          description: Передано некоректну URL-адресу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Посилання із вказаним кодом не знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+        - Links
+      summary: Видалити коротке посилання
+      operationId: deleteLink
+      responses:
+        '204':
+          description: Посилання успішно видалено
+        '404':
+          description: Посилання із вказаним кодом не знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /{code}:
+    parameters:
+      - $ref: '#/components/parameters/ShortCodeParam'
+    get:
+      tags:
+        - Redirect
+      summary: Перейти за коротким посиланням на оригінальну адресу
+      operationId: redirectByCode
+      responses:
+        '302':
+          description: Тимчасове перенаправлення на оригінальну URL-адресу
+          headers:
+            Location:
+              description: Оригінальна URL-адреса призначення
+              schema:
+                type: string
+                format: uri
+                example: https://lnu.edu.ua/
+        '404':
+          description: Коротке посилання не знайдено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  parameters:
+    ShortCodeParam:
+      name: code
+      in: path
+      required: true
+      description: Унікальний короткий код або користувацький alias посилання
+      schema:
+        type: string
+        minLength: 4
+        maxLength: 16
+        pattern: '^[A-Za-z0-9_-]+$'
+        example: aB3xK9
+
+  schemas:
+    Link:
+      type: object
+      required:
+        - shortCode
+        - shortUrl
+        - originalUrl
+        - clicks
+        - createdAt
+      properties:
+        shortCode:
+          type: string
+          description: Унікальний код скороченого посилання
+          example: aB3xK9
+        shortUrl:
+          type: string
+          format: uri
+          description: Повна коротка адреса для переходу
+          example: http://localhost:8080/aB3xK9
+        originalUrl:
+          type: string
+          format: uri
+          description: Оригінальна довга URL-адреса
+          example: https://lnu.edu.ua/
+        clicks:
+          type: integer
+          minimum: 0
+          description: Кількість зафіксованих переходів
+          example: 0
+        createdAt:
+          type: string
+          format: date-time
+          description: Дата та час створення посилання у форматі ISO 8601
+          example: '2026-11-30T19:00:00.000Z'
+
+    CreateLinkRequest:
+      type: object
+      required:
+        - originalUrl
+      properties:
+        originalUrl:
+          type: string
+          format: uri
+          description: Оригінальна адреса (має починатися з http:// або https://)
+          example: https://lnu.edu.ua/
+        alias:
+          type: string
+          minLength: 4
+          maxLength: 16
+          pattern: '^[A-Za-z0-9_-]+$'
+          description: Власний короткий код (необов'язково, 4-16 латинських літер, цифр, дефісів або підкреслень)
+          example: lnu-main
+
+    UpdateLinkRequest:
+      type: object
+      required:
+        - originalUrl
+      properties:
+        originalUrl:
+          type: string
+          format: uri
+          description: Нова цільова URL-адреса (має починатися з http:// або https://)
+          example: https://electronics.lnu.edu.ua/
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+      properties:
+        error:
+          type: string
+          description: Коротка назва класу помилки
+          example: Bad Request
+        message:
+          type: string
+          description: Зрозумілий опис причини помилки
+          example: Некоректна URL-адреса. Дозволено лише протоколи http та https
